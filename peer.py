@@ -11,13 +11,14 @@ given up on its frame, so loss is repaired by XOR parity or by a refresh frame i
 import asyncio
 import json
 import logging
+import time
+from collections import deque
+from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Optional
 
-from aiortc import (RTCConfiguration, RTCPeerConnection, RTCSessionDescription)
+from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
 from aiortc.sdp import candidate_from_sdp
 
-from fomm_conference.peer import (DEFAULT_STUN, LinkStats, RateMeter,  # noqa: F401
-                                  build_ice_servers)
 
 from . import protocol as P
 
@@ -25,6 +26,84 @@ log = logging.getLogger("peer")
 
 # A key frame is a dozen packets; allow a few of them to queue before a frame is skipped.
 VIDEO_BACKPRESSURE_BYTES = 256 * 1024
+
+
+DEFAULT_STUN = "stun:stun.l.google.com:19302"
+
+
+def build_ice_servers(servers) -> list[RTCIceServer]:
+    """Normalise an ICE server list.
+
+    `None` means "caller expressed no opinion" and gets the default STUN server;
+    an empty list means "no servers at all", which is what loopback and a LAN
+    without isolation want. Entries may be plain URL strings or ready-made
+    :class:`RTCIceServer` objects — TURN needs the latter, since a URL alone
+    cannot carry the credentials TURN authentication requires.
+    """
+    if servers is None:
+        servers = [DEFAULT_STUN]
+    out = []
+    for server in servers:
+        if isinstance(server, RTCIceServer):
+            out.append(server)
+        elif isinstance(server, dict):
+            out.append(RTCIceServer(**server))
+        else:
+            out.append(RTCIceServer(urls=server))
+    return out
+
+
+class RateMeter:
+    """Sliding-window byte/packet rate, so the HUD shows now rather than
+    an average dragged down by model loading at startup."""
+
+    def __init__(self, window: float = 3.0):
+        self.window = window
+        self._events: deque[tuple[float, int]] = deque()
+        self.total_bytes = 0
+        self.total_packets = 0
+
+    def add(self, nbytes: int):
+        now = time.monotonic()
+        self._events.append((now, nbytes))
+        self.total_bytes += nbytes
+        self.total_packets += 1
+        self._trim(now)
+
+    def _trim(self, now: float):
+        cutoff = now - self.window
+        while self._events and self._events[0][0] < cutoff:
+            self._events.popleft()
+
+    def kbps(self) -> float:
+        now = time.monotonic()
+        self._trim(now)
+        if not self._events:
+            return 0.0
+        return sum(n for _, n in self._events) * 8 / self.window / 1000
+
+    def pps(self) -> float:
+        now = time.monotonic()
+        self._trim(now)
+        return len(self._events) / self.window
+
+
+@dataclass
+class LinkStats:
+    motion: RateMeter = field(default_factory=RateMeter)
+    audio: RateMeter = field(default_factory=RateMeter)
+
+    def add_motion(self, n: int):
+        self.motion.add(n)
+
+    def add_audio(self, n: int):
+        self.audio.add(n)
+
+    def kbps(self) -> tuple[float, float]:
+        return self.motion.kbps(), self.audio.kbps()
+
+    def fps(self) -> float:
+        return self.motion.pps()
 
 
 class RoiPeer:

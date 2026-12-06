@@ -38,9 +38,9 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QVBoxLayout)
 
-from fomm_conference import ui
-from fomm_conference.audio_relay import DEFAULT_SERVER, HEAR_LANGS, LANG_NAMES, SPEAK_LANGS
-from fomm_conference.ui import (ACCENT, AMBER, BG, BORDER, GREEN, MUTED, RED, ROOM_RE, TEXT,
+from . import ui
+from .audio_relay import DEFAULT_SERVER, HEAR_LANGS, LANG_NAMES, SPEAK_LANGS
+from .ui import (ACCENT, AMBER, BG, BORDER, GREEN, MUTED, RED, ROOM_RE, TEXT,
                                 _button, _draw_cover, _font, _label, _language_box, _RoomRow,
                                 _spinner, _text, random_room_code, rooms_url)
 
@@ -117,7 +117,7 @@ class LobbyResult:
 def audio_devices(kind: str) -> list:
     """[(index, name)] of input or output devices, or []."""
     try:
-        from fomm_conference.media import sd
+        from .media import sd
         if sd is None:
             return []
         key = "max_input_channels" if kind == "input" else "max_output_channels"
@@ -192,7 +192,7 @@ class LobbyDialog(QDialog):
         self.rooms_error: Optional[str] = None
         self.rooms_server = ""
         self._reply: Optional[QNetworkReply] = None
-        self.roi_ready = ROI_ROOT is not None
+        self.roi_ready = os.path.isdir(os.path.join(ROI_ROOT, "codec"))
         self.gpu_ok: Optional[bool] = None
 
         outer = QVBoxLayout(self)
@@ -563,8 +563,7 @@ class LobbyDialog(QDialog):
 
     def validate(self) -> str:
         if not self.roi_ready:
-            return ("The ROI codec (roi-stream) was not found. Set ROI_STREAM_DIR to its folder "
-                    "and restart.")
+            return ("The codec files in roi_conference/engine are missing; restore the folder.")
         if not self.name_edit.text().strip():
             return "Enter your name."
         if not self.room_edit.text().strip():
@@ -632,7 +631,7 @@ class LobbyDialog(QDialog):
         QApplication.processEvents()
         try:
             if kind == "camera":
-                from fomm_conference.media import CameraReader
+                from .media import CameraReader
                 self.cam = CameraReader(index, 640, 480)
             elif kind == SOURCE_TEST:
                 from .sender import StreamSource

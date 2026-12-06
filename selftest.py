@@ -94,9 +94,9 @@ def main():
     import os
     from . import ROI_ROOT
     w, h = (int(v) for v in args.size.split("x"))
-    clip = args.clip or os.path.join(ROI_ROOT, "data", "test", f"johnny_{w}x{h}.yuv")
-    if not os.path.exists(clip):
-        raise SystemExit(f"clip not found: {clip} (use --clip and --size)")
+    clip = args.clip
+    if not clip or not os.path.exists(clip):
+        raise SystemExit("give a raw I420 clip with --clip path.yuv --size WxH (a talking head works best)")
     rows = [run(clip, (w, h), args.frames, loss, fec) for loss, fec in
             ((0.0, 0), (0.02, 0), (0.05, 0), (0.05, 5), (0.10, 5))]
     keys = list(rows[0])

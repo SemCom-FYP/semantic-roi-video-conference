@@ -24,10 +24,15 @@ that was heard (see client.py).
 
 import time
 
-from fomm_conference.protocol import diff_t_ms  # noqa: F401  (re-exported)
 
 CH_CTRL, CH_VIDEO = 1, 3
 CLIENT_ID = "roi-conf"
+
+
+def diff_t_ms(a: int, b: int) -> int:
+    """a - b for two 32-bit ms clocks, assuming the true gap is under ~24 days."""
+    d = (a - b) & 0xFFFFFFFF
+    return d - 0x100000000 if d >= 0x80000000 else d
 
 
 def stamp_ms() -> int:

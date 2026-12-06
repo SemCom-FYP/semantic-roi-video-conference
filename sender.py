@@ -22,7 +22,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
-from fomm_conference.peer import RateMeter
+from .peer import RateMeter
 
 from . import protocol as P
 
@@ -38,7 +38,7 @@ class CameraSource:
     live = True
 
     def __init__(self, index: int, width: int, height: int):
-        from fomm_conference.media import CameraReader
+        from .media import CameraReader
         self.reader = CameraReader(index, 1280 if width > 640 else 640, 720 if width > 640 else 480)
         self.width, self.height = width, height
         self.last_bgr: Optional[np.ndarray] = None

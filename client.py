@@ -141,9 +141,9 @@ class ConferenceApp:
         self.speaker = None
         self.mic = None
         if not args.no_audio:
-            from fomm_conference.audio_relay import AudioRelay, lang_name
-            from fomm_conference.media import SpeakerMixer
-            from fomm_conference.opus_codec import SAMPLE_RATE
+            from .audio_relay import AudioRelay, lang_name
+            from .media import SpeakerMixer
+            from .opus_codec import SAMPLE_RATE
             print(f"  audio: Opus {args.opus_kbps:g} kbps via {args.translate_server}")
             print(f"  language: you speak {lang_name(args.speaks)}, you hear "
                   f"{lang_name(args.hear) if args.hear else 'original voices'}")
@@ -165,7 +165,7 @@ class ConferenceApp:
         if self.preview_wanted and self.sender is not None:
             self.set_preview(True)
         if self.relay is not None:
-            from fomm_conference.media import MicReader, probe_input_rate
+            from .media import MicReader, probe_input_rate
             self.speaker.start()
             rate = probe_input_rate(self.args.input_device)
             self.relay.mic_rate = rate
@@ -215,7 +215,7 @@ class ConferenceApp:
 
     def set_preview(self, on: bool):
         """Decode your own stream as the others will, to see what they see."""
-        from fomm_conference.media import AVSync
+        from .media import AVSync
         if self.sender is None:
             return
         if not on:
@@ -300,7 +300,7 @@ class ConferenceApp:
     # ── peer lifecycle ───────────────────────────────────────────────────────
 
     def _attach_handlers(self, peer: RoiPeer):
-        from fomm_conference.media import AVSync
+        from .media import AVSync
         pid = peer.peer_id
         video = self.pool.attach(lambda msg, pid=pid: self._send_ctrl(pid, msg))
         remote = self.remotes.setdefault(pid, RemoteState(pid, peer.name, video, av_sync=AVSync()))
@@ -523,7 +523,7 @@ class ConferenceApp:
     # ── UI (main thread) ─────────────────────────────────────────────────────
 
     def ui_loop(self):
-        from fomm_conference import ui
+        from . import ui
         args = self.args
         ref_kbps = ui.h264_reference_kbps(args.size[0], args.size[1], args.fps)
         win = None
@@ -648,7 +648,7 @@ def _lang_code(value: str) -> str:
 
 
 def parse_args(argv=None):
-    from fomm_conference.audio_relay import DEFAULT_SERVER
+    from .audio_relay import DEFAULT_SERVER
     p = argparse.ArgumentParser(
         description="Video conference with the semantic ROI neural codec (DCVC-UF LD)",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -678,7 +678,7 @@ def parse_args(argv=None):
     g.add_argument("--qp", type=int, default=32, help="starting quality index 0..63 (higher is better)")
     g.add_argument("--no-roi", action="store_true", help="start with ROI coding off (plain DCVC); toggle with R")
     g.add_argument("--finetuned", help="fine-tuned ROI checkpoint (every participant must use the same)")
-    g.add_argument("--person", default="selfie", help="selfie, yolo11n, yolov8n or none")
+    g.add_argument("--person", default="selfie", help="selfie (MediaPipe selfie segmenter) or none")
     g.add_argument("--roi-interval", type=int, default=2, help="run the ROI models every N frames")
     g.add_argument("--intra-seconds", type=float, default=5.0, help="safety refresh period, 0 = off")
     g.add_argument("--fec-size", type=int, default=5, help="packets per parity packet while loss is reported")
@@ -722,7 +722,7 @@ def main(argv=None):
     for noisy in ("aioice", "aiortc"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     if args.list_devices:
-        from fomm_conference.media import list_devices
+        from .media import list_devices
         print(list_devices())
         return 0
     default_name = os.environ.get("USERNAME") or os.environ.get("USER") or "guest"
@@ -752,7 +752,7 @@ def main(argv=None):
         app.run()
         return 0
 
-    from fomm_conference import ui
+    from . import ui
     ui.ensure_app()
     try:
         app = ui.run_with_loading(WINDOW_TITLE, "Loading the ROI codec…",
