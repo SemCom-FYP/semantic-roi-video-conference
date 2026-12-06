@@ -1,0 +1,12 @@
+# coding: utf-8
+# Extra dependencies for roi_conference. The call itself reuses fomm_conference's modules
+# (signaling, audio relay, media, window), so these are the same as ../fomm_conference/requirements.txt;
+# the ROI codec (torch, its compiled extensions, mediapipe, opencv, scipy) comes from roi-stream.
+opencv-python>=4.5
+aiortc>=1.9.0
+aiohttp>=3.9
+sounddevice>=0.4.6
+PySide6>=6.5
+PyOgg>=0.6.14a1      # Opus for the voice path; bundles libopus on Windows
+soxr>=0.3.7
+mediapipe            # selfie segmenter for the ROI map (roi-stream/semantic)
